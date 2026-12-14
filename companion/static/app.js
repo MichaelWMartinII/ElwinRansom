@@ -371,12 +371,23 @@ function renderMarkdown(raw) {
 function finalizeResponse(msgDiv, textSpan, rawText) {
   const bubble = textSpan.parentElement;
   textSpan.remove();
+  // 2026-12-09: the innerHTML re-render below wiped camera photos added mid-stream. Keep them.
+  const photos = [...bubble.querySelectorAll('figure.photo')];
+  photos.forEach(p => p.remove());
+  const restorePhotos = () => photos.forEach(p => bubble.appendChild(p));
+  if (!rawText.trim() && photos.length) {
+    bubble.querySelector('.typing-dots')?.remove();
+    bubble.innerHTML = '';
+    restorePhotos();
+    return;
+  }
   if (!rawText.trim()) {
     bubble.querySelector('.typing-dots')?.remove();
     bubble.innerHTML = '<span style="color:var(--text-dim);font-size:0.85em;font-style:italic;">stopped</span>';
     return;
   }
-  bubble.innerHTML = renderMarkdown(rawText);
+  bubble.innerHTML = renderMarkdown(rawText.replace(/\[CAMERA\]/gi, '').trim());
+  restorePhotos();
   bubble.classList.add('rendered');
 
   const COPY_SVG = `<svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="8" height="8" rx="1"/><path d="M2 10V2h8"/></svg>`;
@@ -477,10 +488,18 @@ function handleStreamEvent(data, bubble, textSpan, onClear) {
       appendConfirmChip(data.content, bubble);
       break;
     case 'photo': {
+      const fig = document.createElement('figure');
+      fig.className = 'photo';
       const img = document.createElement('img');
       img.src = data.src;
       img.alt = data.caption || 'photo';
-      if (bubble) bubble.appendChild(img);
+      fig.appendChild(img);
+      if (data.caption) {
+        const cap = document.createElement('figcaption');
+        cap.innerHTML = renderMarkdown(data.caption);
+        fig.appendChild(cap);
+      }
+      if (bubble) bubble.appendChild(fig);
       scrollToBottom();
       break;
     }

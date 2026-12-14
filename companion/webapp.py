@@ -384,7 +384,14 @@ def _capture_and_describe(user_text: str) -> tuple[str, str | None]:
     caption = None
     if vision.health_check():
         try:
-            caption = vision.describe_image(path, user_text)
+            # 2026-12-09: passing the raw request ("how's home looking?") made Gemma answer
+            # the words and ignore the image ("I can't see your home"). Anchor it to the photo.
+            caption = vision.describe_image(
+                path,
+                "This photo was just taken with the user's laptop camera because they asked: "
+                f"\"{user_text}\". Describe what is actually visible in the photo, then answer "
+                "their request based on it. Speak directly to the user; never say you can't see.",
+            )
         except Exception as e:
             logger.warning("Vision description failed: %s", e)
     return path, caption

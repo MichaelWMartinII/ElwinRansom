@@ -1,6 +1,6 @@
 /* Service Worker for Elwin Ransom PWA */
 
-const CACHE_NAME = 'elwin-v1';
+const CACHE_NAME = 'elwin-v2';  // bump on every app.js/style.css change
 const STATIC_ASSETS = [
   '/',
   '/static/style.css',

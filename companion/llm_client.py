@@ -19,15 +19,16 @@ def _headers() -> dict[str, str]:
 
 
 def health_check() -> bool:
-    """Return True if Ollama is reachable."""
-    try:
-        req = urllib.request.Request(
-            f"{config.LLM_BASE_URL}/api/tags", headers=_headers()
-        )
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            return resp.status == 200
-    except Exception:
-        return False
+    """Return True if the model server is reachable (Ollama or llama-server)."""
+    for path in ("/health", "/api/tags"):  # llama-server, then Ollama
+        try:
+            req = urllib.request.Request(f"{config.LLM_BASE_URL}{path}", headers=_headers())
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                if resp.status == 200:
+                    return True
+        except Exception:
+            continue
+    return False
 
 
 def stream_chat(
@@ -49,6 +50,8 @@ def stream_chat(
             "num_ctx": config.CTX_SIZE,
             "think": False,
         },
+        # Ollama 0.34's /v1 ignores options.think; this is what actually turns thinking off.
+        "reasoning_effort": "none",
     }
     if max_tokens:
         body["max_tokens"] = max_tokens
@@ -107,6 +110,8 @@ def chat_with_tools(
             "num_ctx": config.CTX_SIZE,
             "think": False,
         },
+        # Ollama 0.34's /v1 ignores options.think; this is what actually turns thinking off.
+        "reasoning_effort": "none",
     }
     if tools:
         body["tools"] = tools
@@ -140,6 +145,8 @@ def complete_json(
             "num_ctx": config.CTX_SIZE,
             "think": False,
         },
+        # Ollama 0.34's /v1 ignores options.think; this is what actually turns thinking off.
+        "reasoning_effort": "none",
     }
     data = json.dumps(body).encode()
     req = urllib.request.Request(

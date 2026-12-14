@@ -126,6 +126,7 @@ def build_system_prompt(
     todos: list[dict] | None = None,
     search_enabled: bool = False,
     alarm: str = "",
+    include_clock: bool = True,
 ) -> str:
     """Assemble the system prompt with known people, facts, schedule, and todos.
 
@@ -197,8 +198,10 @@ def build_system_prompt(
                 lines.append(f"  \u26a0 In {int(delta_min)} min: {ev['title']}")
         parts.append("\n".join(lines))
 
-    # Changes every minute. Keep this last.
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
-    parts.append(f"\nThe current local date and time is {now_str}.")
+    # Changes every minute. Keep this last. Callers that put the clock elsewhere
+    # (to keep the whole system prompt cacheable) pass include_clock=False.
+    if include_clock:
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+        parts.append(f"\nThe current local date and time is {now_str}.")
 
     return "\n".join(parts)

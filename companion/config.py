@@ -42,7 +42,7 @@ RESPONSE_BUDGET  = max(256, CTX_SIZE // 4)        # 25% for the reply
 PROMPT_BUDGET    = CTX_SIZE - RESPONSE_BUDGET      # 75% for the input
 
 SYSTEM_TOKEN_BUDGET = max(400, CTX_SIZE // 6)      # ~17% for system prompt
-MEMORY_TOKEN_BUDGET = max(200, CTX_SIZE // 8)      # ~12% for retrieved memories
+MEMORY_TOKEN_BUDGET = int(_conf.get("MEMORY_TOKEN_BUDGET", max(200, CTX_SIZE // 8)))  # ~12% for retrieved memories; retrieved text changes every turn, so on a slow-prefill model keep it small
 # Most recent facts allowed into the system prompt.
 MAX_PROMPT_FACTS = int(_conf.get("MAX_PROMPT_FACTS", "40"))
 RECENT_TOKEN_BUDGET = PROMPT_BUDGET - SYSTEM_TOKEN_BUDGET - MEMORY_TOKEN_BUDGET
@@ -67,7 +67,7 @@ STT_HOTWORDS = [
 # Embedding
 EMBED_MODEL = "all-MiniLM-L6-v2"
 EMBED_DIM = 384
-TOP_K_MEMORIES = 5
+TOP_K_MEMORIES = int(_conf.get("TOP_K_MEMORIES", "5"))
 
 # Telegram
 TELEGRAM_BOT_TOKEN = _conf.get("TELEGRAM_BOT_TOKEN", "")

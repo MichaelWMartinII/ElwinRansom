@@ -7,6 +7,8 @@ Builds the full message list for each LLM call:
   4. Current user message
 """
 
+from datetime import datetime
+
 from . import alarm, calendar_sync, config, db, dory_bridge, embeddings
 from .prompts import build_system_prompt
 
@@ -46,6 +48,7 @@ def assemble_context(
         people, facts, events=events, todos=todos,
         search_enabled=bool(config.BRAVE_SEARCH_API_KEY),
         alarm=alarm.prompt_state(alarm.get_settings(conn)),
+        include_clock=False,
     )
     system_tokens = _estimate_tokens(system_text)
 
@@ -59,7 +62,7 @@ def assemble_context(
 
     memories = embeddings.search_similar(
         conn, user_text, top_k=config.TOP_K_MEMORIES, exclude_ids=session_ids
-    )
+    ) if config.TOP_K_MEMORIES > 0 else []
 
     # Format memories into a single assistant-context block
     memory_lines = []
@@ -89,21 +92,24 @@ def assemble_context(
     # 4. Assemble
     result: list[dict[str, str]] = []
 
-    # System message
-    full_system = system_text
+    # System message: byte-identical every turn, so the model server can reuse
+    # its cached copy. Anything that changes per turn (clock, retrieved
+    # memories, Dory) rides on the current user message instead; on a hybrid
+    # model like Qwen4 a single changed byte early on means re-reading
+    # everything after it (~15 s on the M1).
+    result.append({"role": "system", "content": system_text})
+    volatile = [f"Current local date and time: {datetime.now().strftime('%Y-%m-%d %H:%M')}."]
     if memory_lines:
-        full_system += (
-            "\n\nRelevant past conversations:\n" + "\n".join(memory_lines)
-        )
+        volatile.append("Relevant past conversations:\n" + "\n".join(memory_lines))
     if dory_context:
-        full_system += "\n\nDory long-term memory:\n" + dory_context
-    result.append({"role": "system", "content": full_system})
+        volatile.append("Dory long-term memory:\n" + dory_context)
 
     # Recent turns
     for msg in recent:
         result.append({"role": msg["role"], "content": msg["content"]})
 
-    # Current user message
-    result.append({"role": "user", "content": user_text})
+    # Current user message, followed by the per-turn context note.
+    note = "\n\n".join(volatile)
+    result.append({"role": "user", "content": f"{user_text}\n\n[Context for this turn, not from the user]\n{note}"})
 
     return result

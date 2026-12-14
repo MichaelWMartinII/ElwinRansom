@@ -50,9 +50,18 @@ def strip_marker(text: str) -> str:
 # ── Delivery (called by fire_reminder) ──────────────────────
 
 def deliver_macos(message: str) -> None:
-    script = f'display notification "{message}" with title "Elwin Ransom"'
+    # The message is passed as an argument, never spliced into the script:
+    # reminder text can come from model output shaped by outside content, and
+    # a quote in it would otherwise let `do shell script` run.
     try:
-        subprocess.run(["osascript", "-e", script], check=False, timeout=5)
+        subprocess.run(
+            ["osascript",
+             "-e", "on run argv",
+             "-e", 'display notification (item 1 of argv) with title "Elwin Ransom"',
+             "-e", "end run",
+             "--", str(message)],
+            check=False, timeout=5,
+        )
     except Exception:
         pass
 

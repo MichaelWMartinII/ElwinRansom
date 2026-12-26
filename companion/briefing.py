@@ -5,13 +5,13 @@ Run directly with: python -m companion.briefing
 
 from datetime import date, datetime, timedelta, timezone
 
-from . import calendar_sync, db, dory_bridge, weather
+from . import calendar_sync, db, recordamur_bridge, weather
 from .reminder import send_telegram
 
 
 # Sections shown unless changed from chat; "todos" is opt-in.
-SECTIONS = ("weather", "calendar", "reminders", "todos", "dory")
-DEFAULT_SECTIONS = ("weather", "calendar", "reminders", "dory")
+SECTIONS = ("weather", "calendar", "reminders", "todos", "recordamur")
+DEFAULT_SECTIONS = ("weather", "calendar", "reminders", "recordamur")
 
 
 def assemble(
@@ -89,17 +89,17 @@ def assemble(
         lines.extend(f"• {t['content']}" for t in todos[:10])
         lines.append("")
 
-    dory_signals = _dory_signals() if "dory" in sections else []
-    if dory_signals:
-        lines.append("🧠 Dory signals:")
-        lines.extend(dory_signals)
+    recordamur_signals = _recordamur_signals() if "recordamur" in sections else []
+    if recordamur_signals:
+        lines.append("🧠 Recordamur signals:")
+        lines.extend(recordamur_signals)
         lines.append("")
 
     return "\n".join(lines).rstrip()
 
 
-def _dory_signals() -> list[str]:
-    summary = dory_bridge.query("What seems most important for Michael today?")
+def _recordamur_signals() -> list[str]:
+    summary = recordamur_bridge.query("What seems most important for Michael today?")
     if not summary:
         return []
     lines = [line.strip() for line in summary.splitlines() if line.strip()]

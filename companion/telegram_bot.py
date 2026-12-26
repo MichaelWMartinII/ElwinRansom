@@ -21,7 +21,7 @@ from telegram.ext import (
     filters,
 )
 
-from . import alarm, brave_search, camera, config, db, dory_bridge, embeddings, llm_client, pipeline, schedule, tts, vision
+from . import alarm, brave_search, camera, config, db, recordamur_bridge, embeddings, llm_client, pipeline, schedule, tts, vision
 from .controller import InputType, process_input
 
 logging.basicConfig(
@@ -488,11 +488,11 @@ def main() -> None:
     if not config.TELEGRAM_OWNER_ID:
         print("ERROR: TELEGRAM_OWNER_ID not set in agent.conf")
         sys.exit(1)
-    if config.DORY_ENABLED:
-        reason = dory_bridge.status_reason()
+    if config.RECORDAMUR_ENABLED:
+        reason = recordamur_bridge.status_reason()
         if reason:
-            print(f"WARNING: Dory integration unavailable — {reason}")
-            print("Install with: pip install 'dory-memory[openai]==0.6.1'")
+            print(f"WARNING: Recordamur integration unavailable — {reason}")
+            print("Install with: pip install 'recordamur[ollama]>=2.0'")
 
     # Health check
     if not llm_client.health_check():

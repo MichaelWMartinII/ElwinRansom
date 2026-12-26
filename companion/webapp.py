@@ -23,7 +23,7 @@ from typing import Any
 from aiohttp import web
 
 from . import agent as agent_mod
-from . import brave_search, camera, config, db, dory_bridge, embeddings, llm_client, mcp_client, pipeline, vision
+from . import brave_search, camera, config, db, recordamur_bridge, embeddings, llm_client, mcp_client, pipeline, vision
 from .controller import InputType, process_input
 
 logging.basicConfig(
@@ -703,7 +703,7 @@ async def api_status(request: web.Request) -> web.Response:
     todos = db.get_pending_todos(_conn)[:5]
     notes = db.get_recent_notes(_conn)[:3]
     briefing_text = await asyncio.to_thread(briefing.assemble, _conn)
-    dory = await asyncio.to_thread(dory_bridge.stats)
+    recordamur = await asyncio.to_thread(recordamur_bridge.stats)
 
     return web.json_response({
         "session": _current_session(),
@@ -711,11 +711,11 @@ async def api_status(request: web.Request) -> web.Response:
         "todos": todos,
         "notes": notes,
         "briefing_preview": briefing_text[:500],
-        "dory": dory,
+        "recordamur": recordamur,
     })
 
 
-async def api_dory_memories(request: web.Request) -> web.Response:
+async def api_recordamur_memories(request: web.Request) -> web.Response:
     query = (request.query.get("q") or "").strip()
     node_type = (request.query.get("type") or "").strip()
     zone = (request.query.get("zone") or "").strip()
@@ -726,7 +726,7 @@ async def api_dory_memories(request: web.Request) -> web.Response:
         limit = 40
 
     payload = await asyncio.to_thread(
-        dory_bridge.inspect_memories,
+        recordamur_bridge.inspect_memories,
         query,
         node_type,
         zone,
@@ -990,7 +990,7 @@ def _make_app() -> web.Application:
     app.router.add_get( "/api/notes",              api_notes)
     app.router.add_get( "/api/usage",              api_usage)
     app.router.add_get( "/api/status",             api_status)
-    app.router.add_get( "/api/dory/memories",      api_dory_memories)
+    app.router.add_get( "/api/recordamur/memories",      api_recordamur_memories)
     app.router.add_get( "/api/conversations",      api_conversations)
     app.router.add_get( "/api/briefing",           api_briefing)
     app.router.add_post("/api/push/subscribe",     api_push_subscribe)
@@ -1010,11 +1010,11 @@ def main() -> None:
 
     if not config.WEB_PASSWORD:
         print("WARNING: WEB_PASSWORD is not set in agent.conf — server will reject all logins")
-    if config.DORY_ENABLED:
-        reason = dory_bridge.status_reason()
+    if config.RECORDAMUR_ENABLED:
+        reason = recordamur_bridge.status_reason()
         if reason:
-            print(f"WARNING: Dory integration unavailable — {reason}")
-            print("Install with: pip install 'dory-memory[openai]==0.6.1'")
+            print(f"WARNING: Recordamur integration unavailable — {reason}")
+            print("Install with: pip install 'recordamur[ollama]>=2.0'")
 
     if not llm_client.health_check():
         print(

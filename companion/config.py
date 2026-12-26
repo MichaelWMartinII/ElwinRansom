@@ -50,17 +50,28 @@ RECENT_TOKEN_BUDGET = PROMPT_BUDGET - SYSTEM_TOKEN_BUDGET - MEMORY_TOKEN_BUDGET
 # Paths
 DATA_DIR = _ROOT / "memories"
 DB_PATH = DATA_DIR / "companion.db"
-DORY_DB_PATH = Path(_conf.get("DORY_DB_PATH", str(DATA_DIR / "dory_elwin.db"))).expanduser()
-if not DORY_DB_PATH.is_absolute():
+
+
+def _memory_conf(name: str, default: str) -> str:
+    """A RECORDAMUR_ setting, or the DORY_ one it was called before the rename."""
+    return _conf.get(f"RECORDAMUR_{name}", _conf.get(f"DORY_{name}", default))
+
+
+# A memory made before the rename keeps its file, so nothing is lost or moved.
+_old_memory = DATA_DIR / "dory_elwin.db"
+RECORDAMUR_DB_PATH = Path(_memory_conf(
+    "DB_PATH", str(_old_memory if _old_memory.exists() else DATA_DIR / "recordamur_elwin.db")
+)).expanduser()
+if not RECORDAMUR_DB_PATH.is_absolute():
     # Resolve against the repo, not the launcher's cwd.
-    DORY_DB_PATH = _ROOT / DORY_DB_PATH
+    RECORDAMUR_DB_PATH = _ROOT / RECORDAMUR_DB_PATH
 
 # Speech-to-text (Qwen3-ASR via mlx-audio). Hotwords bias recognition toward
 # names the model would otherwise mishear ("Alwyn", "Dori", "Marysville").
 STT_MODEL = _conf.get("STT_MODEL", "mlx-community/Qwen3-ASR-1.7B-4bit")
 STT_HOTWORDS = [
     w.strip()
-    for w in _conf.get("STT_HOTWORDS", "Elwin,Lila,Dory").split(",")
+    for w in _conf.get("STT_HOTWORDS", "Elwin,Lila,Recordamur").split(",")
     if w.strip()
 ]
 
@@ -130,20 +141,20 @@ VAPID_PRIVATE_KEY = _conf.get("VAPID_PRIVATE_KEY", "")
 VAPID_PUBLIC_KEY  = _conf.get("VAPID_PUBLIC_KEY", "")
 VAPID_CLAIM_EMAIL = _conf.get("VAPID_CLAIM_EMAIL", "")
 
-# Dory integration
-DORY_ENABLED = _conf.get("DORY_ENABLED", "1").lower() not in {"0", "false", "no", "off"}
-DORY_MODE = _conf.get("DORY_MODE", "stable").strip().lower() or "stable"
+# Recordamur integration
+RECORDAMUR_ENABLED = _memory_conf("ENABLED", "1").lower() not in {"0", "false", "no", "off"}
+RECORDAMUR_MODE = _memory_conf("MODE", "stable").strip().lower() or "stable"
 
-_DORY_MODE_DEFAULTS = {
+_RECORDAMUR_MODE_DEFAULTS = {
     "stable": {"observer_threshold": 8, "flush_turn_threshold": 12},
     "aggressive": {"observer_threshold": 3, "flush_turn_threshold": 4},
     "manual": {"observer_threshold": 999999, "flush_turn_threshold": 999999},
 }
-_dory_defaults = _DORY_MODE_DEFAULTS.get(DORY_MODE, _DORY_MODE_DEFAULTS["stable"])
+_recordamur_defaults = _RECORDAMUR_MODE_DEFAULTS.get(RECORDAMUR_MODE, _RECORDAMUR_MODE_DEFAULTS["stable"])
 
-DORY_OBSERVER_THRESHOLD = int(
-    _conf.get("DORY_OBSERVER_THRESHOLD", str(_dory_defaults["observer_threshold"]))
+RECORDAMUR_OBSERVER_THRESHOLD = int(
+    _memory_conf("OBSERVER_THRESHOLD", str(_recordamur_defaults["observer_threshold"]))
 )
-DORY_FLUSH_TURN_THRESHOLD = int(
-    _conf.get("DORY_FLUSH_TURN_THRESHOLD", str(_dory_defaults["flush_turn_threshold"]))
+RECORDAMUR_FLUSH_TURN_THRESHOLD = int(
+    _memory_conf("FLUSH_TURN_THRESHOLD", str(_recordamur_defaults["flush_turn_threshold"]))
 )

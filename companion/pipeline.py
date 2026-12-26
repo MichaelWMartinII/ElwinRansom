@@ -7,7 +7,7 @@ imported and called from any module without relying on module-level globals.
 import logging
 from datetime import datetime
 
-from . import alarm, db, dory_bridge, embeddings, extractor, llm_client, memory, reminder, schedule
+from . import alarm, db, recordamur_bridge, embeddings, extractor, llm_client, memory, reminder, schedule
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +22,7 @@ def prepare_context(conn, session_id: str, user_text: str) -> tuple[str, list[di
         embeddings.embed_and_store(conn, user_msg_id, user_text)
     except Exception:
         pass
-    dory_bridge.add_turn("user", user_text)
+    recordamur_bridge.add_turn("user", user_text)
     messages = memory.assemble_context(conn, session_id, user_text)
     return user_msg_id, messages
 
@@ -158,6 +158,6 @@ def save_response(conn, session_id: str, user_text: str, assistant_text: str) ->
         embeddings.embed_and_store(conn, asst_msg_id, assistant_text)
     except Exception:
         pass
-    dory_bridge.add_turn("assistant", assistant_text)
-    dory_bridge.maybe_flush()
+    recordamur_bridge.add_turn("assistant", assistant_text)
+    recordamur_bridge.maybe_flush()
     extractor.extract_async(conn, user_text, assistant_text, source_msg_id=asst_msg_id)

@@ -4,7 +4,7 @@ import os
 import sys
 import uuid
 
-from . import brave_search, config, db, dory_bridge, embeddings, llm_client, pipeline, schedule
+from . import brave_search, config, db, recordamur_bridge, embeddings, llm_client, pipeline, schedule
 from .controller import InputType, process_input
 
 
@@ -125,12 +125,12 @@ def _cmd_stats(conn):
     print(f"  Facts:     {len(db.get_active_facts(conn))}")
     emb_count = len(db.load_all_embeddings(conn))
     print(f"  Embeddings: {emb_count}")
-    dory = dory_bridge.stats()
-    if dory.get("enabled"):
-        graph = dory.get("graph", {})
-        print(f"  Dory:      {graph.get('nodes', 0)} nodes  {graph.get('core_nodes', 0)} core")
-    elif config.DORY_ENABLED:
-        print(f"  Dory:      unavailable ({dory.get('reason', 'unknown')})")
+    recordamur = recordamur_bridge.stats()
+    if recordamur.get("enabled"):
+        graph = recordamur.get("graph", {})
+        print(f"  Recordamur:      {graph.get('nodes', 0)} nodes  {graph.get('core_nodes', 0)} core")
+    elif config.RECORDAMUR_ENABLED:
+        print(f"  Recordamur:      unavailable ({recordamur.get('reason', 'unknown')})")
     print()
 
 
@@ -141,11 +141,11 @@ def run():
     session_id = uuid.uuid4().hex[:12]
 
     # Health check
-    if config.DORY_ENABLED:
-        reason = dory_bridge.status_reason()
+    if config.RECORDAMUR_ENABLED:
+        reason = recordamur_bridge.status_reason()
         if reason:
-            print(f"[WARNING] Dory integration unavailable — {reason}")
-            print("Install with: pip install 'dory-memory[openai]==0.6.1'\n")
+            print(f"[WARNING] Recordamur integration unavailable — {reason}")
+            print("Install with: pip install 'recordamur[ollama]>=2.0'\n")
     if not llm_client.health_check():
         print("[ERROR] Cannot reach Ollama at", end=" ")
         print(config.LLM_BASE_URL)

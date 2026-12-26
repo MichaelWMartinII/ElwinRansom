@@ -12,7 +12,7 @@ Elwin handles long-term memory, voice I/O, vision, web search, reminders, calend
 - Three-tier memory: current session → semantic recall (embedding similarity) → extracted long-term facts
 - Background fact extraction after every exchange — people, relationships, preferences, and projects stored in SQLite
 - Facts are superseded on update, never silently overwritten
-- Optional [Recordamur](https://github.com/MichaelWMartinII/Dory) graph memory integration with a built-in memory inspector in the web UI
+- Optional [Recordamur](https://github.com/MichaelWMartinII/Recordamur) graph memory integration with a built-in memory inspector in the web UI
 
 **Voice**
 - Speech-to-text via Qwen3-ASR (local, MLX, 4-bit, hotword-biased)

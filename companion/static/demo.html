@@ -5,17 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Elwin Ransom — Demo</title>
   <style>
+    @font-face { font-family: 'STIX Two Text'; src: url(/static/fonts/stix-two-text.woff2) format('woff2'), url(/fonts/stix-two-text.woff2) format('woff2'); font-display: swap; }
+    @font-face { font-family: 'STIX Two Text'; src: url(/static/fonts/stix-two-text-italic.woff2) format('woff2'), url(/fonts/stix-two-text-italic.woff2) format('woff2'); font-style: italic; font-display: swap; }
+
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
-      --bg:       #0c0b08;
-      --bg2:      #131209;
-      --border:   #2c2a22;
-      --text:     #f2ede4;
-      --text-dim: #8a8270;
-      --accent:   #c9a84c;
-      --user-bg:  rgba(201, 168, 76, 0.08);
-      --user-border: rgba(201, 168, 76, 0.2);
+      --bg:       #000;
+      --bg2:      #161616;
+      --border:   #2a2a29;
+      --text:     #f1f0ec;
+      --text-dim: #a9a8a3;
+      --accent:   #f1f0ec;
       --danger:   #c04040;
     }
 
@@ -23,8 +24,8 @@
       height: 100%;
       background: var(--bg);
       color: var(--text);
-      font-family: Georgia, 'Times New Roman', serif;
-      font-size: 16px;
+      font-family: 'STIX Two Text', Georgia, serif;
+      font-size: 17px;
       line-height: 1.65;
     }
 
@@ -32,9 +33,14 @@
       display: flex;
       flex-direction: column;
       height: 100dvh;
-      max-width: 760px;
+      max-width: 800px;
       margin: 0 auto;
     }
+
+    .mark { display: block; flex-shrink: 0; width: 92px; color: var(--text); }
+    .mark svg { display: block; }
+    .mark path { fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linejoin: round; stroke-linecap: round; }
+    a:focus-visible, button:focus-visible { outline: 2px solid; outline-offset: 3px; }
 
     /* Header */
     header {
@@ -42,39 +48,34 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 16px 20px;
-      border-bottom: 1px solid var(--border);
+      gap: 20px;
+      padding: 26px 24px 18px;
     }
 
-    .header-left h1 {
-      font-size: 0.85rem;
+    .intro { margin: 7vh 0 28px; }
+    .intro h1 {
+      font-size: clamp(2.4rem, 7vw, 3.6rem);
       font-weight: normal;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--text-dim);
+      line-height: 1.15;
     }
 
-    .header-left p {
-      font-size: 0.75rem;
-      font-family: -apple-system, sans-serif;
+    .intro p {
+      font-size: 0.95rem;
       color: var(--text-dim);
-      margin-top: 2px;
+      margin-top: 4px;
     }
 
     #remaining-badge {
-      font-size: 0.72rem;
-      font-family: -apple-system, sans-serif;
+      font-size: 0.95rem;
+      font-style: italic;
       color: var(--text-dim);
-      border: 1px solid var(--border);
-      padding: 4px 10px;
-      white-space: nowrap;
     }
 
     /* Messages */
     #messages {
       flex: 1;
       overflow-y: auto;
-      padding: 24px 20px 16px;
+      padding: 24px 24px 16px;
     }
 
     .message { margin-bottom: 20px; }
@@ -85,26 +86,23 @@
     }
 
     .message.user .bubble {
-      background: var(--user-bg);
-      border: 1px solid var(--user-border);
+      background: var(--bg2);
       padding: 10px 15px;
       max-width: 75%;
-      font-size: 0.95rem;
+      font-size: 1rem;
       word-break: break-word;
       white-space: pre-wrap;
     }
 
     .message.bot .bot-label {
-      font-size: 0.72rem;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--accent);
+      font-size: 0.9rem;
+      font-style: italic;
+      color: var(--text-dim);
       margin-bottom: 6px;
-      font-family: -apple-system, sans-serif;
     }
 
     .message.bot .bubble {
-      font-size: 0.97rem;
+      font-size: 1.05rem;
       line-height: 1.75;
       color: var(--text);
       word-break: break-word;
@@ -112,11 +110,9 @@
     }
 
     .message.system {
-      text-align: center;
-      font-size: 0.78rem;
-      font-family: -apple-system, sans-serif;
+      max-width: 34em;
+      font-size: 1rem;
       color: var(--text-dim);
-      font-style: italic;
     }
 
     .typing-dots {
@@ -147,9 +143,7 @@
       display: flex;
       align-items: flex-end;
       gap: 8px;
-      padding: 12px 20px;
-      padding-bottom: calc(12px + env(safe-area-inset-bottom));
-      border-top: 1px solid var(--border);
+      padding: 12px 24px;
     }
 
     #message-input {
@@ -157,7 +151,7 @@
       background: var(--bg2);
       border: 1px solid var(--border);
       color: var(--text);
-      font-family: Georgia, serif;
+      font-family: inherit;
       font-size: 0.95rem;
       line-height: 1.5;
       padding: 10px 14px;
@@ -175,8 +169,9 @@
       background: var(--accent);
       border: none;
       color: var(--bg);
-      width: 40px;
-      height: 40px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -189,7 +184,7 @@
     #send-btn.stop { background: var(--danger); }
 
     /* Markdown */
-    .bubble.rendered { white-space: normal; }
+    .message .bubble.rendered { white-space: normal; }
     .bubble.rendered p { margin: 0 0 0.75em; }
     .bubble.rendered p:last-child { margin-bottom: 0; }
     .bubble.rendered h1,.bubble.rendered h2,.bubble.rendered h3 { font-weight: normal; color: var(--accent); margin: 0.9em 0 0.4em; line-height: 1.3; }
@@ -208,7 +203,7 @@
     .bubble.rendered hr { border: none; border-top: 1px solid var(--border); margin: 0.75em 0; }
 
     /* Copy button */
-    .copy-btn { display: inline-flex; align-items: center; gap: 5px; margin-top: 10px; padding: 4px 10px; background: none; border: 1px solid var(--border); color: var(--text-dim); font-family: -apple-system, sans-serif; font-size: 0.72rem; letter-spacing: 0.04em; cursor: pointer; border-radius: 3px; transition: color 0.15s, border-color 0.15s; }
+    .copy-btn { display: inline-flex; align-items: center; gap: 5px; margin-top: 10px; padding: 4px 10px; background: none; border: 1px solid var(--border); color: var(--text-dim); font-family: inherit;  font-size: 0.9rem; letter-spacing: 0.04em; cursor: pointer; border-radius: 3px; transition: color 0.15s, border-color 0.15s; }
     .copy-btn:hover { color: var(--text); border-color: var(--text-dim); }
     .copy-btn.copied { color: #7ec87e; border-color: #7ec87e; }
 
@@ -217,14 +212,12 @@
       flex-shrink: 0;
       text-align: center;
       padding: 10px 20px;
-      font-size: 0.72rem;
-      font-family: -apple-system, sans-serif;
+      font-size: 0.9rem;
       color: var(--text-dim);
-      border-top: 1px solid var(--border);
+      padding-bottom: calc(18px + env(safe-area-inset-bottom));
     }
 
-    footer a { color: var(--accent); text-decoration: none; }
-    footer a:hover { text-decoration: underline; }
+    footer a { color: var(--text); text-decoration: underline 1px; text-underline-offset: 0.28em; }
 
     ::-webkit-scrollbar { width: 3px; }
     ::-webkit-scrollbar-thumb { background: var(--border); }
@@ -233,22 +226,25 @@
 <body>
 <div id="shell">
   <header>
+    <a class="mark" href="https://michaelwmartinjr.com" aria-label="Michael Martin, home"><svg viewBox="-3 2 214 76" aria-hidden="true"><path d="M0 40L20.0 40.0L21.4 39.2L22.8 36.9L24.2 33.4L25.6 28.9L27.0 24.0L28.4 19.1L29.8 14.6L31.2 11.1L32.6 8.8L34.0 8.0L35.4 8.8L36.8 11.1L38.2 14.6L39.6 19.1L41.0 24.0L42.4 28.9L43.8 33.4L45.2 36.9L46.6 39.2L48.0 40.0L49.4 39.2L50.8 36.9L52.2 33.4L53.6 28.9L55.0 24.0L56.4 19.1L57.8 14.6L59.2 11.1L60.6 8.8L62.0 8.0L63.4 8.8L64.8 11.1L66.2 14.6L67.6 19.1L69.0 24.0L70.4 28.9L71.8 33.4L73.2 36.9L74.6 39.2L76.0 40.0L77.4 40.8L78.8 43.1L80.2 46.6L81.6 51.1L83.0 56.0L84.4 60.9L85.8 65.4L87.2 68.9L88.6 71.2L90.0 72.0L91.4 71.2L92.8 68.9L94.2 65.4L95.6 60.9L97.0 56.0L98.4 51.1L99.8 46.6L101.2 43.1L102.6 40.8L104.0 40.0L105.4 40.8L106.8 43.1L108.2 46.6L109.6 51.1L111.0 56.0L112.4 60.9L113.8 65.4L115.2 68.9L116.6 71.2L118.0 72.0L119.4 71.2L120.8 68.9L122.2 65.4L123.6 60.9L125.0 56.0L126.4 51.1L127.8 46.6L129.2 43.1L130.6 40.8L132.0 40.0L133.4 39.2L134.8 36.9L136.2 33.4L137.6 28.9L139.0 24.0L140.4 19.1L141.8 14.6L143.2 11.1L144.6 8.8L146.0 8.0L147.4 8.8L148.8 11.1L150.2 14.6L151.6 19.1L153.0 24.0L154.4 28.9L155.8 33.4L157.2 36.9L158.6 39.2L160.0 40.0L161.4 39.2L162.8 36.9L164.2 33.4L165.6 28.9L167.0 24.0L168.4 19.1L169.8 14.6L171.2 11.1L172.6 8.8L174.0 8.0L175.4 8.8L176.8 11.1L178.2 14.6L179.6 19.1L181.0 24.0L182.4 28.9L183.8 33.4L185.2 36.9L186.6 39.2L188.0 40.0L208 40"/></svg></a>
     <div class="header-left">
-      <h1>Elwin Ransom</h1>
-      <p>Local AI companion — portfolio demo</p>
+      <p id="remaining-badge">Loading…</p>
     </div>
-    <span id="remaining-badge">Loading…</span>
   </header>
 
   <div id="messages">
+    <div class="intro">
+      <h1>Elwin Ransom</h1>
+      <p>A local AI companion</p>
+    </div>
     <div class="message system">
       Running on a 2020 MacBook Pro (Apple M1, 16GB unified memory) at Michael's home. No data is stored or sent to any cloud service.
     </div>
   </div>
 
   <div id="input-area">
-    <textarea id="message-input" rows="1" placeholder="Ask Elwin anything…"></textarea>
-    <button id="send-btn" disabled>
+    <textarea id="message-input" aria-label="Message to Elwin" rows="1" placeholder="Ask Elwin anything…"></textarea>
+    <button id="send-btn" aria-label="Send" disabled>
       <svg id="send-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <path d="M2 8h12M9 3l5 5-5 5"/>
       </svg>
@@ -316,10 +312,12 @@ function setBusy(val) {
   if (val) {
     sendBtn.disabled = false;
     sendBtn.classList.add('stop');
+    sendBtn.setAttribute('aria-label', 'Stop');
     sendIcon.style.display = 'none';
     stopIcon.style.display = '';
   } else {
     sendBtn.classList.remove('stop');
+    sendBtn.setAttribute('aria-label', 'Send');
     sendIcon.style.display = '';
     stopIcon.style.display = 'none';
     sendBtn.disabled = !inputEl.value.trim() || remaining <= 0;

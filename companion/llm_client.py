@@ -35,11 +35,14 @@ def stream_chat(
     messages: list[dict[str, str]],
     temperature: float = 0.7,
     max_tokens: int | None = None,
+    think: bool = False,
 ) -> Generator[str, None, None]:
     """Stream chat completions, yielding content delta strings.
 
     Uses SSE (Server-Sent Events) via /v1/chat/completions with stream=true.
-    Thinking mode is disabled — Qwen3's <think> blocks waste context budget.
+    Thinking is off by default (it costs time and context). think=True (the web
+    /think command) asks for high reasoning effort; the reasoning itself arrives in
+    a separate field and is not yielded, only the final answer.
     """
     body = {
         "model": config.OLLAMA_MODEL,
@@ -51,7 +54,7 @@ def stream_chat(
             "think": False,
         },
         # Ollama 0.34's /v1 ignores options.think; this is what actually turns thinking off.
-        "reasoning_effort": "none",
+        "reasoning_effort": "high" if think else "none",
     }
     if max_tokens:
         body["max_tokens"] = max_tokens

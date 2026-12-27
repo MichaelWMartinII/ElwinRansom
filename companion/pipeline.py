@@ -27,7 +27,7 @@ def prepare_context(conn, session_id: str, user_text: str) -> tuple[str, list[di
     return user_msg_id, messages
 
 
-def stream_llm(messages: list[dict]):
+def stream_llm(messages: list[dict], think: bool = False):
     """Thin wrapper over llm_client.stream_chat(); yields token strings.
 
     This is a synchronous generator. In async contexts (webapp SSE), bridge
@@ -47,7 +47,7 @@ def stream_llm(messages: list[dict]):
             if tok is None: break
             # use tok
     """
-    yield from llm_client.stream_chat(messages)
+    yield from llm_client.stream_chat(messages, think=think)
 
 
 def build_search_messages(

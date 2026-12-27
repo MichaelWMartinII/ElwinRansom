@@ -406,8 +406,152 @@ function finalizeResponse(msgDiv, textSpan, rawText) {
   msgDiv.appendChild(copyBtn);
 }
 
-async function sendMessage(text) {
+// ── Slash commands (Claude Code style) ────────────────────────
+const COMMANDS = [
+  { name: '/help',     args: '',          desc: 'List commands' },
+  { name: '/clear',    args: '',          desc: 'Start a fresh conversation' },
+  { name: '/new',      args: '',          desc: 'Same as /clear' },
+  { name: '/compact',  args: '',          desc: 'Summarize this chat and continue from the summary' },
+  { name: '/think',    args: '<question>', desc: 'Answer with thinking on (slower, smarter)' },
+  { name: '/retry',    args: '',          desc: 'Drop the last answer and ask again' },
+  { name: '/undo',     args: '',          desc: 'Remove your last message and the reply' },
+  { name: '/remember', args: '<fact>',    desc: 'Save a fact about you right away' },
+  { name: '/search',   args: '<query>',   desc: 'Search the web' },
+  { name: '/status',   args: '',          desc: 'Brain, memory and conversation status' },
+  { name: '/agent',    args: '',          desc: 'Toggle agent mode (tools)' },
+];
+
+function removeLastExchange() {
+  // Remove the last user bubble and everything after it from the screen.
+  const all = [...messages.querySelectorAll('.message')];
+  for (let i = all.length - 1; i >= 0; i--) {
+    if (all[i].classList.contains('user')) { all.slice(i).forEach(el => el.remove()); return; }
+  }
+}
+
+async function apiPost(path, body = {}) {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Session-Token': sessionToken },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  return res.json();
+}
+
+async function runCommand(raw) {
+  const [cmd, ...rest] = raw.trim().split(/\s+/);
+  const arg = raw.trim().slice(cmd.length).trim();
+  messageInput.value = ''; adjustTextareaHeight(); hideCmdMenu();
+  switch (cmd.toLowerCase()) {
+    case '/help':
+      appendSystemMsg(COMMANDS.map(c => `${c.name}${c.args ? ' ' + c.args : ''} — ${c.desc}`).join('\n'));
+      return;
+    case '/clear': case '/new':
+      await apiPost('/api/new');
+      messages.innerHTML = '';
+      appendSystemMsg('Fresh conversation. (The old one is still saved.)');
+      return;
+    case '/compact': {
+      appendSystemMsg('Compacting… Elwin is summarizing this conversation.');
+      setBusy(true);
+      try {
+        const r = await apiPost('/api/compact');
+        if (!r.ok) { appendSystemMsg(r.reason || 'Could not compact.'); return; }
+        messages.innerHTML = '';
+        appendSystemMsg(`Compacted ${r.messages} messages. Continuing from this summary:`);
+        appendMessage('bot', 'Summary of our earlier conversation:\n' + r.summary);
+      } finally { setBusy(false); }
+      return;
+    }
+    case '/think':
+      if (!arg) { appendSystemMsg('Usage: /think <question>'); return; }
+      return sendMessage(arg, { think: true });
+    case '/search':
+      if (!arg) { appendSystemMsg('Usage: /search <query>'); return; }
+      return sendMessage(`Search the web for: ${arg}`);
+    case '/retry': case '/undo': {
+      const r = await apiPost('/api/undo');
+      if (!r.ok) { appendSystemMsg('Nothing to undo.'); return; }
+      removeLastExchange();
+      if (cmd.toLowerCase() === '/retry') return sendMessage(r.text);
+      appendSystemMsg('Removed your last message and the reply.');
+      return;
+    }
+    case '/remember': {
+      if (!arg) { appendSystemMsg('Usage: /remember <fact>'); return; }
+      const r = await apiPost('/api/remember', { text: arg });
+      appendSystemMsg(r.ok ? `Remembered: ${arg}` : 'Could not save that fact.');
+      return;
+    }
+    case '/status': {
+      const b = await apiFetch('/api/brain');
+      appendSystemMsg([
+        `Brain: ${b.healthy ? 'up' : 'DOWN'} — ${b.model || '?'}`,
+        `Brain RAM: ${b.brain_ram_gb ?? '?'} GB · swap used: ${b.swap}`,
+        `Context per slot: ${b.ctx_per_slot ?? '?'} tokens · slots: ${b.slots ?? '?'}`,
+        `Conversation ${b.session}: ${b.session_messages} messages, ~${b.session_tokens} tokens (history budget ${b.history_budget})`,
+      ].join('\n'));
+      return;
+    }
+    case '/agent':
+      agentBtn.click();
+      return;
+    default:
+      appendSystemMsg(`Unknown command ${cmd}. Type /help.`);
+  }
+}
+
+// Command menu that pops up while typing "/..."
+const cmdMenu = document.createElement('div');
+cmdMenu.id = 'cmd-menu'; cmdMenu.hidden = true;
+messageInput.parentElement.appendChild(cmdMenu);
+let cmdMatches = [], cmdIndex = 0;
+
+function hideCmdMenu() { cmdMenu.hidden = true; cmdMatches = []; }
+function renderCmdMenu() {
+  const v = messageInput.value;
+  if (!v.startsWith('/') || v.includes(' ') || v.includes('\n')) { hideCmdMenu(); return; }
+  cmdMatches = COMMANDS.filter(c => c.name.startsWith(v.toLowerCase()));
+  if (!cmdMatches.length) { hideCmdMenu(); return; }
+  cmdIndex = Math.min(cmdIndex, cmdMatches.length - 1);
+  cmdMenu.innerHTML = '';
+  cmdMatches.forEach((c, i) => {
+    const row = document.createElement('div');
+    row.className = 'cmd-row' + (i === cmdIndex ? ' active' : '');
+    row.innerHTML = `<span class="cmd-name"></span><span class="cmd-args"></span><span class="cmd-desc"></span>`;
+    row.children[0].textContent = c.name; row.children[1].textContent = c.args; row.children[2].textContent = c.desc;
+    row.addEventListener('mousedown', (e) => { e.preventDefault(); pickCmd(i); });
+    cmdMenu.appendChild(row);
+  });
+  cmdMenu.hidden = false;
+}
+function pickCmd(i) {
+  const c = cmdMatches[i]; if (!c) return;
+  messageInput.value = c.name + (c.args ? ' ' : '');
+  hideCmdMenu(); messageInput.focus(); adjustTextareaHeight();
+  sendBtn.disabled = !messageInput.value.trim();
+}
+messageInput.addEventListener('input', () => { cmdIndex = 0; renderCmdMenu(); });
+messageInput.addEventListener('keydown', (e) => {
+  if (cmdMenu.hidden) return;
+  if (e.key === 'ArrowDown') { e.preventDefault(); cmdIndex = (cmdIndex + 1) % cmdMatches.length; renderCmdMenu(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); cmdIndex = (cmdIndex - 1 + cmdMatches.length) % cmdMatches.length; renderCmdMenu(); }
+  else if (e.key === 'Tab') { e.preventDefault(); pickCmd(cmdIndex); }
+  else if (e.key === 'Escape') { hideCmdMenu(); }
+  else if (e.key === 'Enter' && !e.shiftKey) {
+    const c = cmdMatches[cmdIndex];
+    if (c && c.args && messageInput.value.toLowerCase() !== c.name) { e.preventDefault(); e.stopImmediatePropagation(); pickCmd(cmdIndex); }
+    else if (c) { messageInput.value = c.name; }
+  }
+}, true);
+
+async function sendMessage(text, opts = {}) {
   if (!text.trim() || busy) return;
+  if (text.trim().startsWith('/') && !opts.raw) {
+    try { await runCommand(text); } catch (e) { appendSystemMsg(`Command failed: ${e.message}`); }
+    return;
+  }
   setBusy(true);
   messageInput.value = '';
   adjustTextareaHeight();
@@ -416,10 +560,10 @@ async function sendMessage(text) {
   const { div, bubble, textSpan, removeDots } = appendBotBubble();
   let streamedText = '';
 
-  setStatus('Thinking…', true);
+  setStatus(opts.think ? 'Thinking hard…' : 'Thinking…', true);
 
   try {
-    await postAndStream('/api/chat', { text, agent_mode: agentMode }, {
+    await postAndStream('/api/chat', { text, agent_mode: agentMode, think: !!opts.think }, {
       onToken(tok) {
         removeDots();
         streamedText += tok;

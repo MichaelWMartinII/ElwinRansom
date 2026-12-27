@@ -316,6 +316,35 @@ def is_relationship_word(name: str) -> bool:
     return n in _RELATION_WORDS
 
 
+def delete_last_turn(conn: sqlite3.Connection, session_id: str) -> str | None:
+    """Delete the session's last user message and everything after it (Elwin's reply).
+
+    Returns the deleted user text, or None if the session has no user message.
+    Used by the web /undo and /retry commands.
+    """
+    row = conn.execute(
+        "SELECT created_at, content FROM messages WHERE session_id = ? AND role = 'user' "
+        "ORDER BY created_at DESC LIMIT 1", (session_id,),
+    ).fetchone()
+    if not row:
+        return None
+    created, text = row[0], row[1]
+    ids = [r[0] for r in conn.execute(
+        "SELECT id FROM messages WHERE session_id = ? AND created_at >= ?", (session_id, created),
+    ).fetchall()]
+    conn.executemany("DELETE FROM embeddings WHERE message_id = ?", [(i,) for i in ids])
+    conn.executemany("DELETE FROM messages WHERE id = ?", [(i,) for i in ids])
+    conn.commit()
+    return text
+
+
+def latest_web_session_number(conn: sqlite3.Connection) -> int:
+    """Highest N among 'web_N' sessions, so the web chat resumes (and /clear survives restarts)."""
+    rows = conn.execute("SELECT DISTINCT session_id FROM messages WHERE session_id LIKE 'web\\_%' ESCAPE '\\'").fetchall()
+    nums = [int(r[0][4:]) for r in rows if r[0][4:].isdigit()]
+    return max(nums, default=0)
+
+
 def save_fact(
     conn: sqlite3.Connection,
     entity: str,

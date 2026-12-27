@@ -228,7 +228,7 @@ async def api_me(request: web.Request) -> web.Response:
 
 # ── Core streaming pipeline ───────────────────────────────────
 
-async def _run_pipeline_streaming(sse_resp: web.StreamResponse, user_text: str) -> None:
+async def _run_pipeline_streaming(sse_resp: web.StreamResponse, user_text: str, think: bool = False) -> None:
     """Run the full LLM pipeline and stream results via SSE.
 
     Must be called with _llm_lock held. Sends 'done' event at end.
@@ -236,7 +236,8 @@ async def _run_pipeline_streaming(sse_resp: web.StreamResponse, user_text: str) 
     session = _current_session()
 
     try:
-        await _sse_send(sse_resp, {"type": "status", "content": "Thinking…"})
+        await _sse_send(sse_resp, {"type": "status",
+                                   "content": "Thinking hard… (this can take a minute or two)" if think else "Thinking…"})
 
         # prepare_context: save + embed + assemble messages
         _, messages = await asyncio.to_thread(
@@ -250,7 +251,7 @@ async def _run_pipeline_streaming(sse_resp: web.StreamResponse, user_text: str) 
 
         def _produce_pass1():
             try:
-                for tok in pipeline.stream_llm(messages):
+                for tok in pipeline.stream_llm(messages, think=think):
                     asyncio.run_coroutine_threadsafe(token_queue.put(tok), loop)
             except Exception as exc:
                 asyncio.run_coroutine_threadsafe(token_queue.put(("error", str(exc))), loop)
@@ -260,7 +261,7 @@ async def _run_pipeline_streaming(sse_resp: web.StreamResponse, user_text: str) 
 
         while True:
             try:
-                item = await asyncio.wait_for(token_queue.get(), timeout=60.0)
+                item = await asyncio.wait_for(token_queue.get(), timeout=300.0)  # a cold prompt on the local Qwen4 brain can take minutes
             except asyncio.TimeoutError:
                 await _sse_send(sse_resp, {"type": "error", "content": "Response timed out."})
                 await _sse_send(sse_resp, {"type": "done"})
@@ -307,7 +308,7 @@ async def _run_pipeline_streaming(sse_resp: web.StreamResponse, user_text: str) 
 
                 while True:
                     try:
-                        tok = await asyncio.wait_for(pass2_queue.get(), timeout=60.0)
+                        tok = await asyncio.wait_for(pass2_queue.get(), timeout=300.0)
                     except asyncio.TimeoutError:
                         await _sse_send(sse_resp, {"type": "error", "content": "Search response timed out."})
                         await _sse_send(sse_resp, {"type": "done"})
@@ -482,6 +483,7 @@ async def api_chat(request: web.Request) -> web.StreamResponse:
     if not user_text:
         raise web.HTTPBadRequest(reason="text field required")
     use_agent = bool(data.get("agent_mode", False))
+    think = bool(data.get("think", False))
 
     if use_agent and not _agent_rate_check(_get_client_ip(request)):
         sse_resp = await _sse_start(request)
@@ -498,7 +500,7 @@ async def api_chat(request: web.Request) -> web.StreamResponse:
         if use_agent:
             await _run_agent_streaming(sse_resp, user_text)
         else:
-            await _run_pipeline_streaming(sse_resp, user_text)
+            await _run_pipeline_streaming(sse_resp, user_text, think=think)
 
     return sse_resp
 
@@ -680,6 +682,81 @@ async def api_new(request: web.Request) -> web.Response:
     global _session_counter
     _session_counter += 1
     return web.json_response({"ok": True, "session": _current_session()})
+
+
+async def api_undo(request: web.Request) -> web.Response:
+    """/undo and /retry: remove the last user message and Elwin's reply from the session."""
+    async with _llm_lock:
+        text = await asyncio.to_thread(db.delete_last_turn, _conn, _current_session())
+    return web.json_response({"ok": text is not None, "text": text or ""})
+
+
+async def api_remember(request: web.Request) -> web.Response:
+    """/remember <fact>: store a fact about Michael right away."""
+    data = await request.json()
+    fact = (data.get("text") or "").strip()
+    if not fact:
+        raise web.HTTPBadRequest(reason="text required")
+    fid = await asyncio.to_thread(db.save_fact, _conn, "Michael", "general", fact)
+    return web.json_response({"ok": fid is not None})
+
+
+async def api_compact(request: web.Request) -> web.Response:
+    """/compact: summarize the conversation, then continue in a new session that starts with the summary."""
+    global _session_counter
+    session = _current_session()
+    msgs = await asyncio.to_thread(db.get_session_messages, _conn, session, 200)
+    convo = [m for m in msgs if m["role"] in ("user", "assistant")]
+    if len(convo) < 2:
+        return web.json_response({"ok": False, "reason": "Nothing to compact yet."})
+    transcript = "\n".join(f"{m['role']}: {m['content']}" for m in convo)[-24000:]
+    prompt = [
+        {"role": "system", "content": "You write compact notes so a conversation can continue later."},
+        {"role": "user", "content": "Summarize this conversation between Michael and Elwin for Elwin's own "
+         "reference: what was discussed, facts learned about Michael, decisions, and anything still open. "
+         "Plain bullet points, under 200 words.\n\n" + transcript},
+    ]
+    async with _llm_lock:
+        summary = await asyncio.to_thread(lambda: "".join(llm_client.stream_chat(prompt, temperature=0.3)))
+    summary = summary.strip()
+    if not summary:
+        return web.json_response({"ok": False, "reason": "The brain returned no summary."})
+    _session_counter += 1
+    await asyncio.to_thread(db.save_message, _conn, _current_session(), "assistant",
+                            "Summary of our earlier conversation:\n" + summary)
+    return web.json_response({"ok": True, "summary": summary, "messages": len(convo)})
+
+
+async def api_brain(request: web.Request) -> web.Response:
+    """/status: the model server, memory pressure, and the size of this conversation."""
+    import subprocess, urllib.request as _ur
+
+    def _gather():
+        out = {"server": config.LLM_BASE_URL, "healthy": llm_client.health_check()}
+        try:
+            with _ur.urlopen(f"{config.LLM_BASE_URL}/props", timeout=3) as r:
+                props = json.loads(r.read())
+            out["model"] = Path(props.get("model_path", "")).name
+            out["ctx_per_slot"] = (props.get("default_generation_settings") or {}).get("n_ctx")
+            out["slots"] = props.get("total_slots")
+        except Exception:
+            out["model"] = config.OLLAMA_MODEL
+        try:
+            pid = subprocess.run(["/usr/bin/pgrep", "-f", f"llama-server.*{config.LLM_PORT}"], capture_output=True,
+                                 text=True).stdout.split()[0]
+            rss = int(subprocess.run(["/bin/ps", "-o", "rss=", "-p", pid], capture_output=True, text=True).stdout)
+            out["brain_ram_gb"] = round(rss / 1048576, 1)
+        except Exception:
+            pass
+        sw = subprocess.run(["/usr/sbin/sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout
+        out["swap"] = sw.split("used = ")[1].split()[0] if "used = " in sw else "?"
+        row = _conn.execute("SELECT COUNT(*), COALESCE(SUM(token_count),0) FROM messages WHERE session_id = ?",
+                            (_current_session(),)).fetchone()
+        out.update(session=_current_session(), session_messages=row[0], session_tokens=row[1],
+                   history_budget=config.RECENT_TOKEN_BUDGET)
+        return out
+
+    return web.json_response(await asyncio.to_thread(_gather))
 
 
 async def api_schedule(request: web.Request) -> web.Response:
@@ -873,7 +950,7 @@ async def api_demo_chat(request: web.Request) -> web.StreamResponse:
 
     while True:
         try:
-            item = await asyncio.wait_for(token_queue.get(), timeout=60.0)
+            item = await asyncio.wait_for(token_queue.get(), timeout=300.0)  # a cold prompt on the local Qwen4 brain can take minutes
         except asyncio.TimeoutError:
             await _sse_send(sse_resp, {"type": "error", "content": "Response timed out."})
             break
@@ -945,7 +1022,7 @@ async def api_physics_hint(request: web.Request) -> web.StreamResponse:
 
     while True:
         try:
-            item = await asyncio.wait_for(token_queue.get(), timeout=60.0)
+            item = await asyncio.wait_for(token_queue.get(), timeout=300.0)  # a cold prompt on the local Qwen4 brain can take minutes
         except asyncio.TimeoutError:
             await _sse_send(sse_resp, {"type": "error", "content": "Response timed out."})
             break
@@ -992,6 +1069,10 @@ def _make_app() -> web.Application:
     app.router.add_post("/api/upload/image",       api_upload_image)
     app.router.add_post("/api/upload/file",        api_upload_file)
     app.router.add_post("/api/new",                api_new)
+    app.router.add_post("/api/undo",               api_undo)
+    app.router.add_post("/api/remember",           api_remember)
+    app.router.add_post("/api/compact",            api_compact)
+    app.router.add_get( "/api/brain",              api_brain)
     app.router.add_get( "/api/schedule",           api_schedule)
     app.router.add_get( "/api/todos",              api_todos)
     app.router.add_get( "/api/notes",              api_notes)
@@ -1031,6 +1112,9 @@ def main() -> None:
         sys.exit(1)
 
     _conn = db.init_db()
+    # Resume the most recent web conversation (and keep /clear's new session across restarts).
+    global _session_counter
+    _session_counter = db.latest_web_session_number(_conn)
 
     print("Loading embedding model...", end=" ", flush=True)
     embeddings.get_model()

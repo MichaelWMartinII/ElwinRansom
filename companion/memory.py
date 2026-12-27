@@ -17,17 +17,28 @@ def _estimate_tokens(text: str) -> int:
     return db.estimate_tokens(text)
 
 
-def _trim_messages(messages: list[dict], budget: int) -> list[dict]:
-    """Keep the most recent messages that fit within the token budget."""
-    result = []
+def _trim_messages(messages: list[dict], budget: int, block: int = 8) -> list[dict]:
+    """Keep the most recent messages that fit within the token budget.
+
+    The cut point moves in blocks of `block` messages instead of one message per
+    turn. Dropping the oldest message every turn changes the start of the history
+    each time, so the model server can never reuse its cached copy and re-reads the
+    whole history on every message (minutes on the local Qwen4 brain). With blocks,
+    the history start stays put for several turns and stays cached.
+    """
     used = 0
-    for msg in reversed(messages):
-        cost = _estimate_tokens(msg["content"])
+    start = len(messages)
+    for i in range(len(messages) - 1, -1, -1):
+        cost = _estimate_tokens(messages[i]["content"])
         if used + cost > budget:
             break
-        result.append(msg)
         used += cost
-    return list(reversed(result))
+        start = i
+    fit = start
+    start = min(len(messages), -(-fit // block) * block)  # round the cut up to a block boundary
+    if len(messages) - start < 6:  # never let the rounding leave almost no history
+        start = fit
+    return messages[start:]
 
 
 def assemble_context(

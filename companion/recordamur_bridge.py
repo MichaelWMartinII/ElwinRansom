@@ -1,6 +1,6 @@
-"""Optional Dory integration for Elwin.
+"""Optional Recordamur integration for Elwin.
 
-Elwin uses the published ``dory-memory`` package when installed. If the package
+Elwin uses the published ``recordamur`` package when installed. If the package
 is missing or misconfigured, Elwin falls back to its existing memory stack
 without failing requests.
 """
@@ -17,19 +17,22 @@ from . import config
 
 logger = logging.getLogger(__name__)
 
-# Dory's native Ollama backend reads the server address from OLLAMA_HOST.
+# Recordamur's native Ollama backend reads the server address from OLLAMA_HOST.
 os.environ.setdefault("OLLAMA_HOST", config.LLM_BASE_URL)
 
 try:
-    from dory import DoryMemory
+    try:
+        from recordamur import Memory
+    except ModuleNotFoundError:   # still on dory-memory 1.x, its name before 2.0
+        from dory import DoryMemory as Memory
 except Exception as exc:  # pragma: no cover - optional dependency path
-    DoryMemory = None
+    Memory = None
     _IMPORT_ERROR = str(exc)
 else:
     _IMPORT_ERROR = ""
 
 _lock = threading.RLock()
-_memory: DoryMemory | None = None
+_memory: Memory | None = None
 _flush_thread: threading.Thread | None = None
 _flush_errors = 0
 _last_flush_stats: dict[str, Any] = {}
@@ -38,20 +41,20 @@ _dirty_turns = 0
 
 
 def enabled() -> bool:
-    return bool(config.DORY_ENABLED and DoryMemory is not None)
+    return bool(config.RECORDAMUR_ENABLED and Memory is not None)
 
 
 def status_reason() -> str:
-    if not config.DORY_ENABLED:
+    if not config.RECORDAMUR_ENABLED:
         return "disabled in config"
     if _init_error:
         return _init_error
-    if DoryMemory is None:
-        return _IMPORT_ERROR or "Dory not importable"
+    if Memory is None:
+        return _IMPORT_ERROR or "Recordamur not importable"
     return ""
 
 
-def get_memory() -> DoryMemory | None:
+def get_memory() -> Memory | None:
     global _memory, _init_error
     if not enabled():
         return None
@@ -59,26 +62,26 @@ def get_memory() -> DoryMemory | None:
         if _memory is not None:
             return _memory
         try:
-            # Native backend, not /v1: Dory sends think=False there. Through the
-            # OpenAI-compatible endpoint gemma4 thinks past Dory's timeout and
+            # Native backend, not /v1: Recordamur sends think=False there. Through the
+            # OpenAI-compatible endpoint gemma4 thinks past Recordamur's timeout and
             # every extraction was silently dropped.
             kwargs = {
-                "db_path": config.DORY_DB_PATH,
+                "db_path": config.RECORDAMUR_DB_PATH,
                 "extract_model": config.MODEL or "local-model",
                 "extract_backend": "ollama",
                 "session_id": "elwin-ransom",
             }
-            params = inspect.signature(DoryMemory.__init__).parameters
+            params = inspect.signature(Memory.__init__).parameters
             if "infer_implicit" in params:
                 kwargs["infer_implicit"] = True
-            _memory = DoryMemory(**kwargs)
+            _memory = Memory(**kwargs)
             observer = getattr(_memory, "_observer", None)
             if observer is not None:
-                observer.threshold = max(1, config.DORY_OBSERVER_THRESHOLD)
+                observer.threshold = max(1, config.RECORDAMUR_OBSERVER_THRESHOLD)
             _init_error = ""
             return _memory
         except Exception as exc:  # pragma: no cover - defensive fallback
-            logger.warning("Failed to initialize Dory: %s", exc)
+            logger.warning("Failed to initialize Recordamur: %s", exc)
             _init_error = str(exc)
             _memory = None
             return None
@@ -90,10 +93,10 @@ def query(topic: str) -> str:
         return ""
     try:
         result = (mem.query(topic) or "").strip()
-        # Dory returns a placeholder sentence when nothing matches.
+        # Recordamur returns a placeholder sentence when nothing matches.
         return "" if result == "(no relevant memories found)" else result
     except Exception as exc:
-        logger.warning("Dory query failed: %s", exc)
+        logger.warning("Recordamur query failed: %s", exc)
         return ""
 
 
@@ -106,7 +109,7 @@ def add_turn(role: str, content: str) -> None:
         mem.add_turn(role, content.strip())
         _dirty_turns += 1
     except Exception as exc:
-        logger.warning("Dory add_turn failed: %s", exc)
+        logger.warning("Recordamur add_turn failed: %s", exc)
 
 
 def _flush_worker() -> None:
@@ -121,11 +124,11 @@ def _flush_worker() -> None:
     except Exception as exc:
         _flush_errors += 1
         if _flush_errors == 1:
-            logger.error("Dory flush failed — memories are not persisting: %s", exc)
+            logger.error("Recordamur flush failed — memories are not persisting: %s", exc)
         elif _flush_errors % 5 == 0:
-            logger.error("Dory flush still failing (%d errors): %s", _flush_errors, exc)
+            logger.error("Recordamur flush still failing (%d errors): %s", _flush_errors, exc)
         else:
-            logger.warning("Dory flush failed: %s", exc)
+            logger.warning("Recordamur flush failed: %s", exc)
     finally:
         _flush_thread = None
 
@@ -140,7 +143,7 @@ def flush_async() -> None:
             return
         _flush_thread = threading.Thread(
             target=_flush_worker,
-            name="elwin-dory-flush",
+            name="elwin-recordamur-flush",
             daemon=True,
         )
         _flush_thread.start()
@@ -152,7 +155,7 @@ def maybe_flush(turn_threshold: int | None = None) -> None:
     if mem is None:
         return
     if turn_threshold is None:
-        turn_threshold = config.DORY_FLUSH_TURN_THRESHOLD
+        turn_threshold = config.RECORDAMUR_FLUSH_TURN_THRESHOLD
     with _lock:
         if _dirty_turns < turn_threshold:
             return
@@ -199,7 +202,7 @@ def stats() -> dict[str, Any]:
             "flush_errors": _flush_errors,
         }
     except Exception as exc:
-        logger.warning("Dory stats failed: %s", exc)
+        logger.warning("Recordamur stats failed: %s", exc)
         return {
             "enabled": False,
             "reason": f"stats failed: {exc}",
@@ -265,5 +268,5 @@ def inspect_memories(
             "total": len(items),
         }
     except Exception as exc:
-        logger.warning("Dory inspect failed: %s", exc)
+        logger.warning("Recordamur inspect failed: %s", exc)
         return {"enabled": False, "reason": f"inspect failed: {exc}", "items": []}

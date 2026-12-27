@@ -215,6 +215,18 @@ function appendMessage(role, text) {
   return bubble;
 }
 
+function appendImage(file) {
+  const div = document.createElement('div');
+  div.className = 'message user';
+  const img = document.createElement('img');
+  img.className = 'sent-image';
+  img.alt = 'The picture you sent';
+  img.src = URL.createObjectURL(file);
+  img.onload = () => { URL.revokeObjectURL(img.src); scrollToBottom(); };
+  div.appendChild(img);
+  messages.appendChild(div);
+}
+
 function appendSystemMsg(text) {
   const div = document.createElement('div');
   div.className = 'message system';
@@ -792,6 +804,7 @@ fileInput.addEventListener('change', async () => {
   formData.append('image', file);
   if (caption) formData.append('caption', caption);
 
+  appendImage(file);
   if (caption) appendMessage('user', caption);
   appendSystemMsg('Looking at your image…');
   const { div, bubble, textSpan, removeDots } = appendBotBubble();
@@ -929,10 +942,10 @@ document.getElementById('btn-presence').addEventListener('click', async () => {
   closeSidebarFn();
   try {
     const status = await apiFetch('/api/status');
-    const memories = (status.dory?.top_memories || []).map(m => `  ${m.content}`);
+    const memories = (status.recordamur?.top_memories || []).map(m => `  ${m.content}`);
     const lines = [
       `Session: ${status.session}`,
-      `Memory: ${status.dory?.enabled ? `${status.dory.graph?.nodes || 0} nodes, ${status.dory.graph?.core_nodes || 0} core` : `offline — ${status.dory?.reason || 'unknown'}`}`,
+      `Memory: ${status.recordamur?.enabled ? `${status.recordamur.graph?.nodes || 0} nodes, ${status.recordamur.graph?.core_nodes || 0} core` : `offline — ${status.recordamur?.reason || 'unknown'}`}`,
       '',
       'Briefing preview:',
       status.briefing_preview || 'No briefing available.',
@@ -948,12 +961,12 @@ document.getElementById('btn-memory').addEventListener('click', async () => {
   closeSidebarFn();
   try {
     const [active, archived] = await Promise.all([
-      apiFetch('/api/dory/memories?limit=20&zone=active'),
-      apiFetch('/api/dory/memories?limit=10&zone=archived'),
+      apiFetch('/api/recordamur/memories?limit=20&zone=active'),
+      apiFetch('/api/recordamur/memories?limit=10&zone=archived'),
     ]);
 
     if (!active.enabled) {
-      showInfoPanel('Memory Inspector', `Dory unavailable: ${active.reason || 'unknown'}`);
+      showInfoPanel('Memory Inspector', `Recordamur unavailable: ${active.reason || 'unknown'}`);
       return;
     }
 

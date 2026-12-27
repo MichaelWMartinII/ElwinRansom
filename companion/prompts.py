@@ -109,7 +109,7 @@ When he asks to change it, emit one marker:
 [ALARM: 07:15 | weekdays]              (time and days: daily, weekdays, weekends, or e.g. mon,wed,fri)
 [ALARM: 06:45 | daily | Rise and shine] (also set the wake-up line; leave it empty to reset)
 [ALARM: off]  /  [ALARM: on]           (disable or re-enable)
-[ALARM_ADD: todos]                     (include a section: weather, calendar, reminders, todos, dory)
+[ALARM_ADD: todos]                     (include a section: weather, calendar, reminders, todos, recordamur)
 [ALARM_ADD: <the line, in his words>]  (add his own line to every alarm)
 [ALARM_REMOVE: weather]                (drop a section, or a line he added — part of its text is enough)
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0c0b08">
+  <meta name="theme-color" content="#000000">
 
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -19,10 +19,11 @@
 <!-- ── Auth ──────────────────────────────────────────────── -->
 <div id="auth-screen">
   <div id="auth-box">
+    <svg class="mark" viewBox="-3 2 214 76" role="img" aria-label="MWM"><path d="M0 40L20.0 40.0L21.4 39.2L22.8 36.9L24.2 33.4L25.6 28.9L27.0 24.0L28.4 19.1L29.8 14.6L31.2 11.1L32.6 8.8L34.0 8.0L35.4 8.8L36.8 11.1L38.2 14.6L39.6 19.1L41.0 24.0L42.4 28.9L43.8 33.4L45.2 36.9L46.6 39.2L48.0 40.0L49.4 39.2L50.8 36.9L52.2 33.4L53.6 28.9L55.0 24.0L56.4 19.1L57.8 14.6L59.2 11.1L60.6 8.8L62.0 8.0L63.4 8.8L64.8 11.1L66.2 14.6L67.6 19.1L69.0 24.0L70.4 28.9L71.8 33.4L73.2 36.9L74.6 39.2L76.0 40.0L77.4 40.8L78.8 43.1L80.2 46.6L81.6 51.1L83.0 56.0L84.4 60.9L85.8 65.4L87.2 68.9L88.6 71.2L90.0 72.0L91.4 71.2L92.8 68.9L94.2 65.4L95.6 60.9L97.0 56.0L98.4 51.1L99.8 46.6L101.2 43.1L102.6 40.8L104.0 40.0L105.4 40.8L106.8 43.1L108.2 46.6L109.6 51.1L111.0 56.0L112.4 60.9L113.8 65.4L115.2 68.9L116.6 71.2L118.0 72.0L119.4 71.2L120.8 68.9L122.2 65.4L123.6 60.9L125.0 56.0L126.4 51.1L127.8 46.6L129.2 43.1L130.6 40.8L132.0 40.0L133.4 39.2L134.8 36.9L136.2 33.4L137.6 28.9L139.0 24.0L140.4 19.1L141.8 14.6L143.2 11.1L144.6 8.8L146.0 8.0L147.4 8.8L148.8 11.1L150.2 14.6L151.6 19.1L153.0 24.0L154.4 28.9L155.8 33.4L157.2 36.9L158.6 39.2L160.0 40.0L161.4 39.2L162.8 36.9L164.2 33.4L165.6 28.9L167.0 24.0L168.4 19.1L169.8 14.6L171.2 11.1L172.6 8.8L174.0 8.0L175.4 8.8L176.8 11.1L178.2 14.6L179.6 19.1L181.0 24.0L182.4 28.9L183.8 33.4L185.2 36.9L186.6 39.2L188.0 40.0L208 40"/></svg>
     <h1>Elwin Ransom</h1>
     <p>Enter your password to continue.</p>
     <form id="auth-form">
-      <input type="password" id="password-input" placeholder="Password" autocomplete="current-password" autofocus>
+      <input type="password" id="password-input" placeholder="Password" aria-label="Password" autocomplete="current-password" autofocus>
       <p id="auth-error"></p>
       <button type="submit">Enter</button>
     </form>

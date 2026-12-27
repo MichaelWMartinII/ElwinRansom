@@ -1,12 +1,14 @@
 /* Service Worker for Elwin Ransom PWA */
 
-const CACHE_NAME = 'elwin-v3';  // bump on every app.js/style.css change
+const CACHE_NAME = 'elwin-v4';  // bump on every app.js/style.css change
 const STATIC_ASSETS = [
   '/',
   '/static/style.css',
   '/static/app.js',
   '/static/manifest.json',
   '/static/icon.svg',
+  '/static/fonts/stix-two-text.woff2',
+  '/static/fonts/stix-two-text-italic.woff2',
 ];
 
 // Install: pre-cache static assets

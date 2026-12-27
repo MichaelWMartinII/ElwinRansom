@@ -9,7 +9,7 @@ Builds the full message list for each LLM call:
 
 from datetime import datetime
 
-from . import alarm, calendar_sync, config, db, dory_bridge, embeddings
+from . import alarm, calendar_sync, config, db, recordamur_bridge, embeddings
 from .prompts import build_system_prompt
 
 
@@ -86,16 +86,16 @@ def assemble_context(
         memory_lines.append(line)
         memory_tokens += cost
 
-    dory_context = dory_bridge.query(user_text)
-    dory_tokens = 0
-    if dory_context:
-        dory_tokens = min(_estimate_tokens(dory_context), config.MEMORY_TOKEN_BUDGET)
-        available_chars = max(240, dory_tokens * 3)
-        dory_context = dory_context[:available_chars].strip()
+    recordamur_context = recordamur_bridge.query(user_text)
+    recordamur_tokens = 0
+    if recordamur_context:
+        recordamur_tokens = min(_estimate_tokens(recordamur_context), config.MEMORY_TOKEN_BUDGET)
+        available_chars = max(240, recordamur_tokens * 3)
+        recordamur_context = recordamur_context[:available_chars].strip()
 
     # 3. Recent turns from this session
     remaining_budget = (
-        config.PROMPT_BUDGET - system_tokens - memory_tokens - dory_tokens
+        config.PROMPT_BUDGET - system_tokens - memory_tokens - recordamur_tokens
         - _estimate_tokens(user_text) - 50  # safety margin
     )
     recent = _trim_messages(session_msgs, remaining_budget)
@@ -105,15 +105,15 @@ def assemble_context(
 
     # System message: byte-identical every turn, so the model server can reuse
     # its cached copy. Anything that changes per turn (clock, retrieved
-    # memories, Dory) rides on the current user message instead; on a hybrid
+    # memories, Recordamur) rides on the current user message instead; on a hybrid
     # model like Qwen4 a single changed byte early on means re-reading
     # everything after it (~15 s on the M1).
     result.append({"role": "system", "content": system_text})
     volatile = [f"Current local date and time: {datetime.now().strftime('%Y-%m-%d %H:%M')}."]
     if memory_lines:
         volatile.append("Relevant past conversations:\n" + "\n".join(memory_lines))
-    if dory_context:
-        volatile.append("Dory long-term memory:\n" + dory_context)
+    if recordamur_context:
+        volatile.append("Recordamur long-term memory:\n" + recordamur_context)
 
     # Recent turns
     for msg in recent:

@@ -163,7 +163,7 @@ Today's schedule (upcoming events) and top pending todos are included in the sys
 - Today's forecast (high/low/rain) for each place in `WEATHER_LOCATIONS`, via Open-Meteo
 - Today's events: Elwin's own plus any synced Google/Apple calendars (`GOOGLE_CALENDAR_URLS`, `APPLE_CALENDAR_URLS`, read-only)
 - Reminders due today
-- Dory signals (only when Dory has something relevant)
+- Recordamur signals (only when Recordamur has something relevant)
 
 Every section is optional and only shows real data; Michael adds or removes sections (and his own lines) from chat with `[ALARM_ADD: …]` / `[ALARM_REMOVE: …]`. To-dos are off by default.
 

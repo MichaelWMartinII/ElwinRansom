@@ -60,9 +60,13 @@ def get_settings(conn) -> dict:
         "days": db.get_setting(conn, "alarm_days", "daily"),
         "enabled": db.get_setting(conn, "alarm_enabled", "1") == "1",
         "message": db.get_setting(conn, "alarm_message", ""),
-        "sections": db.get_setting(
-            conn, "alarm_sections", ",".join(briefing.DEFAULT_SECTIONS)
-        ).split(","),
+        # "dory" is what the memory section was called before the rename.
+        "sections": [
+            "recordamur" if s == "dory" else s
+            for s in db.get_setting(
+                conn, "alarm_sections", ",".join(briefing.DEFAULT_SECTIONS)
+            ).split(",")
+        ],
         "extras": json.loads(db.get_setting(conn, "alarm_extras", "[]")),
     }
 
@@ -143,7 +147,7 @@ def _apply_add_remove(conn, response: str) -> list[str]:
     extras = list(settings["extras"])
     notes = []
     for item in _ADD_RE.findall(response):
-        key = item.strip().lower()
+        key = item.strip().lower().replace("dory", "recordamur")
         if key in briefing.SECTIONS:
             if key not in sections:
                 sections.append(key)

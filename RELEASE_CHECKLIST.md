@@ -1,6 +1,6 @@
 # Elwin Ransom Release Checklist
 
-Use this before pushing the Dory integration as a polished release.
+Use this before pushing the Recordamur integration as a polished release.
 
 ## Dependency Setup
 
@@ -8,9 +8,9 @@ Use this before pushing the Dory integration as a polished release.
    ```bash
    pip install -r requirements.txt
    ```
-2. Confirm the published Dory package is present:
+2. Confirm the published Recordamur package is present:
    ```bash
-   python -c "from dory import DoryMemory; print('dory ok')"
+   python -c "from recordamur import Memory; print('recordamur ok')"
    ```
 3. Confirm the local LLM server is reachable:
    ```bash
@@ -18,7 +18,7 @@ Use this before pushing the Dory integration as a polished release.
    ```
 4. For single-server local release testing, keep:
    ```bash
-   DORY_MODE="stable"
+   RECORDAMUR_MODE="stable"
    ```
 
 ## Static Verification
@@ -27,7 +27,7 @@ Use this before pushing the Dory integration as a polished release.
    ```bash
    python3 -m compileall companion
    ```
-2. Start the web app and confirm there is no startup warning about missing `dory-memory` unless intentional.
+2. Start the web app and confirm there is no startup warning about missing `recordamur` unless intentional.
 
 ## Runtime Smoke Tests
 
@@ -38,7 +38,7 @@ Use this before pushing the Dory integration as a polished release.
    python -m companion
    ```
 2. Send a normal text message.
-3. Run `/stats` and confirm Dory is reported as enabled with node counts.
+3. Run `/stats` and confirm Recordamur is reported as enabled with node counts.
 4. Start a new conversation with `/new` and send another message.
 
 ### Web UI
@@ -49,7 +49,7 @@ Use this before pushing the Dory integration as a polished release.
    ```
 2. Log in successfully.
 3. Send a chat message.
-4. Open `Presence` and confirm Dory status appears.
+4. Open `Presence` and confirm Recordamur status appears.
 5. Open `Memory Inspector` and confirm active memories are shown.
 6. Confirm the presence panel updates after a new message.
 
@@ -60,7 +60,7 @@ Use this before pushing the Dory integration as a polished release.
    python -m companion.telegram_bot
    ```
 2. Send one text message to the bot.
-3. Confirm reply succeeds and no Dory-related runtime errors appear in logs.
+3. Confirm reply succeeds and no Recordamur-related runtime errors appear in logs.
 
 ## Feature Validation
 
@@ -69,7 +69,7 @@ Use this before pushing the Dory integration as a polished release.
    - weather if available
    - events/todos/reminders when present
    - a “First move” suggestion when relevant
-   - Dory signals when Dory has usable memory
+   - Recordamur signals when Recordamur has usable memory
 3. Ask something that should benefit from long-term memory and verify the answer reflects prior context.
 
 ## Search / Butler Validation
@@ -88,10 +88,10 @@ Use this before pushing the Dory integration as a polished release.
 
 Ship only if all of the following are true:
 
-- `dory-memory[openai]==0.6.1` installs cleanly
-- CLI, web, and Telegram all run without Dory import/runtime failures
-- Dory node counts increase after real conversations
+- `recordamur[ollama]>=2.0` installs cleanly
+- CLI, web, and Telegram all run without Recordamur import/runtime failures
+- Recordamur node counts increase after real conversations
 - Presence panel and memory inspector both work
 - Briefing output is coherent
 - No obvious sensitive-memory UX issue remains
-- Dory mode is intentionally chosen (`stable` recommended for default local release)
+- Recordamur mode is intentionally chosen (`stable` recommended for default local release)

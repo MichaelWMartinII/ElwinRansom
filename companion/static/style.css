@@ -294,6 +294,13 @@ header h1 {
   white-space: pre-wrap;
 }
 
+/* A picture you sent */
+.sent-image {
+  display: block;
+  max-width: min(75%, 260px);
+  max-height: 260px;
+}
+
 /* Bot messages — no background, full width */
 .message.bot {
   display: block;

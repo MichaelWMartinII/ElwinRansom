@@ -215,6 +215,18 @@ function appendMessage(role, text) {
   return bubble;
 }
 
+function appendImage(file) {
+  const div = document.createElement('div');
+  div.className = 'message user';
+  const img = document.createElement('img');
+  img.className = 'sent-image';
+  img.alt = 'The picture you sent';
+  img.src = URL.createObjectURL(file);
+  img.onload = () => { URL.revokeObjectURL(img.src); scrollToBottom(); };
+  div.appendChild(img);
+  messages.appendChild(div);
+}
+
 function appendSystemMsg(text) {
   const div = document.createElement('div');
   div.className = 'message system';
@@ -629,6 +641,7 @@ fileInput.addEventListener('change', async () => {
   formData.append('image', file);
   if (caption) formData.append('caption', caption);
 
+  appendImage(file);
   if (caption) appendMessage('user', caption);
   appendSystemMsg('Looking at your image…');
   const { div, bubble, textSpan, removeDots } = appendBotBubble();

@@ -887,12 +887,60 @@ _PHYSICS_TUTOR_SYSTEM = (
     "If the student asks about anything unrelated to physics — history, coding, current events, opinions, "
     "personal questions, or any other subject — decline politely and redirect them to the physics problem at hand. "
     "Do not engage with off-topic requests under any circumstances, even if framed as hypothetical or part of a game. "
+    "Use plain text, no LaTeX. Keep responses concise (2-4 sentences unless the student asks for more). "
+    "Do arithmetic one step at a time, with units. If you are not sure of a number, say so rather than guess."
+)
+
+_PHYSICS_EXERCISE = (
     "Your role is Socratic: guide the student to the answer rather than stating it directly. "
     "Ask clarifying questions, point out the relevant principle or equation, and affirm correct reasoning. "
-    "If the student is stuck, give a targeted hint — not the full solution. "
-    "Use plain text. Keep responses concise (2-4 sentences unless the student asks for more). "
-    "Do not reveal the numeric answer unless the student has already solved it correctly."
+    "If the student is stuck, give a targeted hint, not the full solution."
 )
+
+_PHYSICS_GENERAL = (
+    "This is a general question, not an exercise. Explain the idea directly and clearly."
+)
+
+
+def _physics_context(data: dict) -> str:
+    """The tutor's instructions for one question, with the book's own answer when the page sends it."""
+    problem = str(data.get("problem") or "")[:2000].strip()
+    reference = data.get("reference")
+    if problem.startswith("General question"):
+        return f"{_PHYSICS_TUTOR_SYSTEM}\n\n{_PHYSICS_GENERAL}\n{problem}"
+
+    parts = [_PHYSICS_TUTOR_SYSTEM, _PHYSICS_EXERCISE, f"The student is working on this physics problem:\n{problem}"]
+    attempt = str(data.get("attempt") or "")[:50].strip()
+    if attempt:
+        unit = str(data.get("unit") or "")[:50].strip()
+        parts.append(f"Their current answer attempt: {attempt} {unit}".strip())
+
+    if not isinstance(reference, dict):
+        parts.append("Do not reveal the numeric answer unless the student has already solved it correctly.")
+        return "\n\n".join(parts)
+
+    correct = reference.get("correct")
+    if attempt and correct is True:
+        parts.append("The book has checked that attempt: it is CORRECT.")
+    elif attempt and correct is False:
+        parts.append("The book has checked that attempt: it is WRONG. Look for the step that would give their number.")
+    hints = reference.get("hints")
+    hints = " ".join(str(h) for h in hints) if isinstance(hints, list) else ""
+    parts.append(
+        "From the book, checked and correct. Trust it over your own arithmetic:\n"
+        f"Answer: {str(reference.get('answer') or '')[:100]}\n"
+        f"Hints: {hints[:600]}\n"
+        f"Worked solution: {str(reference.get('solution') or '')[:1800]}"
+    )
+    if correct is True or reference.get("solutionShown") is True:
+        parts.append("The student has the answer already, so you can discuss it and every step openly.")
+    else:
+        parts.append(
+            "The student has not seen this. Use it to steer them, but do not state the answer, "
+            "quote the solution or say that you have it, even if they ask."
+        )
+    return "\n\n".join(parts)
+
 
 async def demo_index(request: web.Request) -> web.FileResponse:
     return web.FileResponse(_STATIC / "demo.html")
@@ -975,9 +1023,6 @@ async def api_physics_hint(request: web.Request) -> web.StreamResponse:
     except Exception:
         raise web.HTTPBadRequest(reason="Invalid JSON")
 
-    problem = (data.get("problem") or "")[:2000].strip()
-    attempt = data.get("attempt")
-    unit = (data.get("unit") or "")[:50].strip()
     history = data.get("messages") or []
     if not history:
         raise web.HTTPBadRequest(reason="messages required")
@@ -992,15 +1037,7 @@ async def api_physics_hint(request: web.Request) -> web.StreamResponse:
         await _sse_send(sse_resp, {"type": "done"})
         return sse_resp
 
-    # Build context prefix describing the problem and student's attempt
-    context_parts = [f"The student is working on this physics problem:\n{problem}"]
-    if attempt and unit:
-        context_parts.append(f"Their current answer attempt: {attempt} {unit}")
-    elif attempt:
-        context_parts.append(f"Their current answer attempt: {attempt}")
-    system_with_context = _PHYSICS_TUTOR_SYSTEM + "\n\n" + "\n".join(context_parts)
-
-    messages = [{"role": "system", "content": system_with_context}]
+    messages = [{"role": "system", "content": _physics_context(data)}]
     for turn in history[-10:]:
         if turn.get("role") in ("user", "assistant") and turn.get("content"):
             messages.append({"role": turn["role"], "content": str(turn["content"])[:1000]})
@@ -1012,7 +1049,7 @@ async def api_physics_hint(request: web.Request) -> web.StreamResponse:
 
     def _produce():
         try:
-            for tok in llm_client.stream_chat(messages):
+            for tok in llm_client.stream_chat(messages, temperature=0.3):
                 asyncio.run_coroutine_threadsafe(token_queue.put(tok), loop)
         except Exception as exc:
             asyncio.run_coroutine_threadsafe(token_queue.put(("error", str(exc))), loop)

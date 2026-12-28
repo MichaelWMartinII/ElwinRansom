@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Elwin Ransom — Demo</title>
+  <meta name="description" content="Try Elwin, an AI companion that runs on its maker’s own computer.">
   <style>
     @font-face { font-family: 'STIX Two Text'; src: url(/static/fonts/stix-two-text.woff2) format('woff2'), url(/fonts/stix-two-text.woff2) format('woff2'); font-display: swap; }
     @font-face { font-family: 'STIX Two Text'; src: url(/static/fonts/stix-two-text-italic.woff2) format('woff2'), url(/fonts/stix-two-text-italic.woff2) format('woff2'); font-style: italic; font-display: swap; }
@@ -232,15 +233,15 @@
     </div>
   </header>
 
-  <div id="messages">
+  <main id="messages">
     <div class="intro">
       <h1>Elwin Ransom</h1>
       <p>A local AI companion</p>
     </div>
     <div class="message system">
-      Running on a 2020 MacBook Pro (Apple M1, 16GB unified memory) at Michael's home. No data is stored or sent to any cloud service.
+      Running Qwen4-35B-A3B on Michael's own 2020 MacBook Pro (M1, 16 GB). This demo doesn't save what you type and can't search the web.
     </div>
-  </div>
+  </main>
 
   <div id="input-area">
     <textarea id="message-input" aria-label="Message to Elwin" rows="1" placeholder="Ask Elwin anything…"></textarea>
